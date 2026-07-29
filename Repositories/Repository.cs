@@ -53,6 +53,11 @@ public sealed class Repository<TEntity> : IRepository<TEntity>
         _context.Set<TEntity>().Remove(entity);
     }
 
+    public async Task SaveChangesAsync()
+    {
+        await _context.SaveChangesAsync();
+    }
+
     private IQueryable<TEntity> BuildQuery(
         Expression<Func<TEntity, bool>>? predicate,
         Func<IQueryable<TEntity>, IQueryable<TEntity>>? include,
