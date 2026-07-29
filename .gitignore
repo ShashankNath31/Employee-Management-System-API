@@ -6,3 +6,6 @@ Logs/
 *.user
 *.suo
 appsettings.Development.json
+TestResults/
+coverage.json
+artifacts/

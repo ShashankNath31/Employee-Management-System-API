@@ -1,0 +1,272 @@
+@page "/customers"
+@inject ICustomerService CustomerService
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Customer Operations</p>
+        <h1>Customers & KYC</h1>
+        <p>Practice client data maintenance, KYC filtering, role-protected API behavior, and support-style data checks.</p>
+    </div>
+    <button class="primary-button" @onclick="LoadCustomersAsync" disabled="@isLoading">
+        @(isLoading ? "Refreshing..." : "Refresh")
+    </button>
+</section>
+
+<section class="toolbar">
+    <label>
+        Operator role
+        <select @bind="operatorRole">
+            <option value="@Roles.Admin">Admin</option>
+            <option value="@Roles.Manager">Manager</option>
+            <option value="@Roles.User">User</option>
+        </select>
+    </label>
+    <label>
+        KYC filter
+        <select @bind="filterText" disabled="@isLoading">
+            <option value="">All statuses</option>
+            @foreach (var status in Enum.GetValues<KycStatus>())
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </label>
+    <button @onclick="ApplyFilterAsync" disabled="@isLoading">Apply</button>
+</section>
+
+@if (!CanManageCustomers)
+{
+    <div class="notice warning" role="status">
+        User role is read-only in this screen. Switch to Admin or Manager to create customers or update KYC.
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="notice @messageKind" role="alert" aria-live="polite">@message</div>
+}
+
+<section class="content-grid wide-left">
+    <article class="page-panel">
+        <h2>Customer Register</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>KYC</th>
+                        <th>Risk</th>
+                        <th>Contact</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (isLoading)
+                    {
+                        <tr>
+                            <td colspan="5" class="empty-cell">Loading customers...</td>
+                        </tr>
+                    }
+                    else if (customers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="empty-cell">No customers found. Add the first practice customer.</td>
+                        </tr>
+                    }
+                    @foreach (var customer in customers)
+                    {
+                        <tr>
+                            <td data-label="Customer">
+                                <strong>@customer.FullName</strong>
+                                <span>@customer.CustomerNumber</span>
+                            </td>
+                            <td data-label="KYC"><span class="status-pill">@customer.KycStatus</span></td>
+                            <td data-label="Risk">@customer.RiskCategory</td>
+                            <td data-label="Contact">
+                                <span>@customer.Email</span>
+                                <span>@customer.PhoneNumber</span>
+                            </td>
+                            <td data-label="Action">
+                                <select value="@customer.KycStatus"
+                                        disabled="@(!CanManageCustomers || isSaving)"
+                                        aria-label="Update KYC status for @customer.FullName"
+                                        @onchange="eventArgs => ChangeKycAsync(customer.Id, eventArgs.Value?.ToString())">
+                                    @foreach (var status in Enum.GetValues<KycStatus>())
+                                    {
+                                        <option value="@status">@status</option>
+                                    }
+                                </select>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="page-panel">
+        <h2>Add Customer</h2>
+        <EditForm Model="createModel" OnValidSubmit="CreateCustomerAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <label>
+                Customer number
+                <InputText @bind-Value="createModel.CustomerNumber" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+            <label>
+                Full name
+                <InputText @bind-Value="createModel.FullName" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+            <label>
+                Email
+                <InputText @bind-Value="createModel.Email" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+            <label>
+                Phone
+                <InputText @bind-Value="createModel.PhoneNumber" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+            <label>
+                Date of birth
+                <InputDate @bind-Value="createModel.DateOfBirth" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+            <label>
+                KYC status
+                <InputSelect @bind-Value="createModel.KycStatus" disabled="@(!CanManageCustomers || isSaving)">
+                    @foreach (var status in Enum.GetValues<KycStatus>())
+                    {
+                        <option value="@status">@status</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>
+                Risk category
+                <InputSelect @bind-Value="createModel.RiskCategory" disabled="@(!CanManageCustomers || isSaving)">
+                    @foreach (var risk in Enum.GetValues<RiskCategory>())
+                    {
+                        <option value="@risk">@risk</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>
+                Address
+                <InputTextArea @bind-Value="createModel.AddressLine" disabled="@(!CanManageCustomers || isSaving)" />
+            </label>
+
+            <button class="primary-button" type="submit" disabled="@(!CanManageCustomers || isSaving)">
+                @(isSaving ? "Creating..." : "Create Customer")
+            </button>
+        </EditForm>
+    </article>
+</section>
+
+@code {
+    private readonly List<CustomerResponse> customers = [];
+    private CustomerCreateRequest createModel = new();
+    private string? filterText = string.Empty;
+    private string operatorRole = Roles.Manager;
+    private string? message;
+    private string messageKind = "success";
+    private bool isLoading;
+    private bool isSaving;
+
+    private bool CanManageCustomers => operatorRole is Roles.Admin or Roles.Manager;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomersAsync();
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        await LoadCustomersAsync();
+    }
+
+    private async Task LoadCustomersAsync()
+    {
+        isLoading = true;
+        message = null;
+
+        try
+        {
+            KycStatus? status = Enum.TryParse<KycStatus>(filterText, out var parsedStatus)
+                ? parsedStatus
+                : null;
+
+            customers.Clear();
+            customers.AddRange(await CustomerService.GetAllAsync(status));
+        }
+        catch (Exception exception)
+        {
+            SetMessage(exception.Message, "error");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task CreateCustomerAsync()
+    {
+        if (!CanManageCustomers)
+        {
+            SetMessage("Current operator role cannot create customers.", "error");
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            await CustomerService.CreateAsync(createModel);
+            createModel = new CustomerCreateRequest();
+            SetMessage("Customer created. Next step: open the same data through Swagger and compare API output.", "success");
+            await LoadCustomersAsync();
+        }
+        catch (Exception exception)
+        {
+            SetMessage(exception.Message, "error");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ChangeKycAsync(int customerId, string? value)
+    {
+        if (!CanManageCustomers)
+        {
+            SetMessage("Current operator role cannot update KYC status.", "error");
+            return;
+        }
+
+        if (!Enum.TryParse<KycStatus>(value, out var status))
+        {
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            await CustomerService.UpdateKycStatusAsync(customerId, status);
+            SetMessage("KYC status updated. In the API this same action is restricted to Admin or Manager roles.", "success");
+            await LoadCustomersAsync();
+        }
+        catch (Exception exception)
+        {
+            SetMessage(exception.Message, "error");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void SetMessage(string value, string kind)
+    {
+        message = value;
+        messageKind = kind;
+    }
+}

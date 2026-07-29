@@ -1,0 +1,14 @@
+<Router AppAssembly="@typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <section class="page-panel">
+                <h1>Screen not found</h1>
+                <p>The operation screen you opened does not exist in this lab yet.</p>
+            </section>
+        </LayoutView>
+    </NotFound>
+</Router>

@@ -1,0 +1,99 @@
+@page "/"
+@inject EmployeeManagement.Api.Data.ApplicationDbContext DbContext
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Operations Overview</p>
+        <h1>Banking application support workbench</h1>
+        <p>Use this Blazor console to practice the same flows you handle at work: data lookup, report checks, incidents, failed requests, and client changes.</p>
+    </div>
+</section>
+
+<section class="metric-grid">
+    <article class="metric">
+        <span>Employees</span>
+        <strong>@MetricText(employeeCount)</strong>
+    </article>
+    <article class="metric">
+        <span>Departments</span>
+        <strong>@MetricText(departmentCount)</strong>
+    </article>
+    <article class="metric">
+        <span>Leaves</span>
+        <strong>@MetricText(leaveCount)</strong>
+    </article>
+    <article class="metric">
+        <span>Customers</span>
+        <strong>@MetricText(customerCount)</strong>
+    </article>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="notice error" role="alert">
+        <strong>Dashboard data could not be loaded.</strong>
+        <span>@errorMessage</span>
+        <button type="button" @onclick="LoadMetricsAsync">Retry</button>
+    </div>
+}
+
+<section class="content-grid">
+    <article class="page-panel">
+        <h2>Current Training Flow</h2>
+        <ol class="flow-list">
+            <li>Trace a request from Blazor to API, service, EF Core, and SQL Server.</li>
+            <li>Create customers and review KYC status in Blazor.</li>
+            <li>Add accounts, transactions, reports, audit logs, and scheduled jobs.</li>
+            <li>Practice incidents until you can trace issues from UI to SQL.</li>
+        </ol>
+    </article>
+
+    <article class="page-panel">
+        <h2>Production Clues To Collect</h2>
+        <ul class="check-list">
+            <li>Endpoint or screen name</li>
+            <li>User, role, payload, and time</li>
+            <li>HTTP status and exception message</li>
+            <li>Log line and database query</li>
+        </ul>
+    </article>
+</section>
+
+@code {
+    private int? employeeCount;
+    private int? departmentCount;
+    private int? leaveCount;
+    private int? customerCount;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMetricsAsync();
+    }
+
+    private async Task LoadMetricsAsync()
+    {
+        errorMessage = null;
+
+        try
+        {
+            employeeCount = await DbContext.Employees.CountAsync();
+            departmentCount = await DbContext.Departments.CountAsync();
+            leaveCount = await DbContext.Leaves.CountAsync();
+            customerCount = await DbContext.Customers.CountAsync();
+        }
+        catch (Exception exception)
+        {
+            employeeCount = null;
+            departmentCount = null;
+            leaveCount = null;
+            customerCount = null;
+            errorMessage = exception.Message;
+        }
+    }
+
+    private static string MetricText(int? value)
+    {
+        return value?.ToString() ?? "...";
+    }
+}

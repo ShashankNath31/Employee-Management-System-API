@@ -1,14 +1,15 @@
 # Employee Management System API
 
-Enterprise-style ASP.NET Core Web API covering Identity authentication, JWT authorization, employee CRUD, departments, leave workflow, EF Core, MySQL, Serilog, Swagger, middleware, repositories, services, DTOs, validation, and async database calls.
+Enterprise-style ASP.NET Core Web API and Blazor operations console covering Identity authentication, JWT authorization, employee CRUD, departments, leave workflow, customer KYC, EF Core, SQL Server, Serilog, Swagger, middleware, repositories, services, DTOs, validation, and async database calls.
 
 ## Tech Stack
 
 - ASP.NET Core 8 Web API
+- Blazor Server interactive UI
 - ASP.NET Core Identity
 - JWT Bearer authentication
-- Entity Framework Core with Pomelo MySQL provider
-- MySQL database: `EmployeeManagementDB`
+- Entity Framework Core with SQL Server provider
+- SQL Server LocalDB database: `EmployeeManagementDB`
 - Serilog console/file logging
 - Swagger/OpenAPI
 
@@ -17,20 +18,24 @@ Enterprise-style ASP.NET Core Web API covering Identity authentication, JWT auth
 The default connection string is in `appsettings.json`:
 
 ```json
-"DefaultConnection": "Server=localhost;Port=3306;Database=EmployeeManagementDB;User=root;Password=Axelblaze10;"
+"DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=EmployeeManagementDB;Trusted_Connection=True;TrustServerCertificate=True;"
 ```
 
 For production, move secrets to user secrets, environment variables, or a secret manager. Also replace the `Jwt:Key` value with a long random secret.
 
+For release and hosting steps, see:
+
+- [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md)
+- [RELEASE_PROCESS.md](RELEASE_PROCESS.md)
+- [SECURITY.md](SECURITY.md)
+
 ## Run Locally
 
-Install the .NET 8 SDK first. This workspace terminal currently does not have `dotnet` available on PATH.
+Install the .NET 8 SDK, SQL Server LocalDB or SQL Server Express/Developer, and SSMS.
 
 ```powershell
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS EmployeeManagementDB;"
 dotnet tool install --global dotnet-ef
 dotnet restore
-dotnet ef migrations add InitialCreate
 dotnet ef database update
 dotnet run
 ```
@@ -42,9 +47,38 @@ https://localhost:7080/swagger
 http://localhost:5080/swagger
 ```
 
+Open the Blazor banking operations console:
+
+```text
+https://localhost:7080
+http://localhost:5080
+```
+
+If those ports are busy, run another local port:
+
+```powershell
+dotnet run --urls http://localhost:5090
+```
+
 The first registered user is automatically assigned `Admin`, `Manager`, and `User`. Later registered users get `User`. Admins can assign additional roles with `POST /api/auth/assign-role`.
 
+## Run Tests
+
+Run all tests:
+
+```powershell
+dotnet test
+```
+
+Run the current CustomerService coverage gate:
+
+```powershell
+dotnet test EmployeeManagement.Api.Tests\EmployeeManagement.Api.Tests.csproj /p:CollectCoverage=true /p:CoverletOutputFormat=json /p:CoverletOutput=..\artifacts\coverage\coverage.json /p:Include="[EmployeeManagement.Api]EmployeeManagement.Api.Services.CustomerService" /p:Threshold=90 /p:ThresholdType=line /p:ThresholdStat=total
+```
+
 ## API Summary
+
+The project now has both API endpoints and a Blazor UI. The Blazor UI is the main practice surface for recreating banking application support work, while Swagger remains useful for testing APIs directly.
 
 Auth:
 
@@ -77,12 +111,34 @@ Leaves:
 - `PUT /api/leaves/{id}/approve` Admin or Manager
 - `PUT /api/leaves/{id}/reject` Admin or Manager
 
-## MySQL Reporting Objects
+Customers:
+
+- `GET /api/customers`
+- `GET /api/customers?kycStatus=Pending`
+- `GET /api/customers/{id}`
+- `POST /api/customers` Admin or Manager
+- `PUT /api/customers/{id}` Admin or Manager
+- `PUT /api/customers/{id}/kyc` Admin or Manager
+- `DELETE /api/customers/{id}` Admin
+
+Blazor screens:
+
+- `/` operations dashboard
+- `/customers` customer and KYC workbench
+- `/incidents` production incident practice board
+- `/roadmap` banking lab implementation roadmap
+
+Operations endpoints:
+
+- `GET /health`
+- `GET /ready`
+
+## SQL Server Reporting Objects
 
 After EF migrations create tables, run:
 
 ```powershell
-mysql -u root -p EmployeeManagementDB < Database/Scripts/mysql-reporting.sql
+sqlcmd -S "(localdb)\MSSQLLocalDB" -d EmployeeManagementDB -E -i Database\Scripts\sqlserver-reporting.sql
 ```
 
 This creates:
@@ -102,4 +158,4 @@ This creates:
 - Global exception middleware and custom exceptions
 - Serilog logging and request logging
 - Async methods and `await _context.SaveChangesAsync()`
-- MySQL views, joins, indexes, and stored procedures
+- SQL Server views, joins, indexes, and stored procedures

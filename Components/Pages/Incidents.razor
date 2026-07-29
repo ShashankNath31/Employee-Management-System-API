@@ -1,0 +1,41 @@
+@page "/incidents"
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Support Practice</p>
+        <h1>Incident board</h1>
+        <p>Use these issues to practice reproducing, tracing, fixing, and explaining production-style banking application failures.</p>
+    </div>
+</section>
+
+<section class="incident-list">
+    @foreach (var incident in incidents)
+    {
+        <article class="page-panel">
+            <div class="incident-heading">
+                <span>@incident.Id</span>
+                <strong>@incident.Title</strong>
+            </div>
+            <p>@incident.Symptom</p>
+            <dl>
+                <dt>Likely clue</dt>
+                <dd>@incident.Clue</dd>
+                <dt>Practice path</dt>
+                <dd>@incident.Path</dd>
+            </dl>
+        </article>
+    }
+</section>
+
+@code {
+    private readonly IncidentCard[] incidents =
+    [
+        new("INC-001", "Audit check returns 500", "An API or report endpoint fails after a debug-only audit check is added.", "Missing SQL Server table or invalid object name.", "Trace controller, service, EF SQL, and GlobalExceptionMiddleware."),
+        new("INC-002", "User cannot create employee", "Login succeeds but POST /api/employees returns 403.", "JWT is valid but the user does not have Admin role.", "Inspect controller authorization and assign role through Auth API."),
+        new("INC-003", "Report numbers are wrong", "A headcount or transaction report total is higher than database expectation.", "Join creates duplicate rows.", "Compare API output with direct SQL and fix grouping or DISTINCT logic."),
+        new("INC-004", "Transfer partially succeeds", "Source account is debited but receiver is not credited.", "Debit and credit are saved without one database transaction.", "Use EF transaction and verify balances before and after."),
+        new("INC-005", "Daily report misses rows", "Late-night transactions do not appear in daily reports.", "UTC and local date filtering are mixed.", "Use inclusive start and exclusive end date range.")
+    ];
+
+    private sealed record IncidentCard(string Id, string Title, string Symptom, string Clue, string Path);
+}

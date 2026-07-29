@@ -1,0 +1,36 @@
+@page "/roadmap"
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Build Plan</p>
+        <h1>Banking lab roadmap</h1>
+        <p>This is the order we will use to turn the project into a realistic Blazor-based banking support environment.</p>
+    </div>
+</section>
+
+<section class="timeline">
+    @foreach (var item in roadmap)
+    {
+        <article class="timeline-item">
+            <span>@item.Phase</span>
+            <div>
+                <h2>@item.Title</h2>
+                <p>@item.Detail</p>
+            </div>
+        </article>
+    }
+</section>
+
+@code {
+    private readonly RoadmapItem[] roadmap =
+    [
+        new("01", "Blazor console shell", "Navigation, dashboard, incident board, and support-style layout."),
+        new("02", "Customers & KYC", "Customer register, KYC status filter, risk category, and role-protected API endpoints."),
+        new("03", "Accounts", "Savings/current account records, account status, freeze/close operations, and audit notes."),
+        new("04", "Transactions", "Deposit, withdraw, transfer, failed transaction reason, and database transaction safety."),
+        new("05", "Reports", "Daily transaction report, failed transaction report, balance report, and SQL verification scripts."),
+        new("06", "Operations", "Scheduled jobs, log viewer, incident runbooks, intentional bugs, and debugging exercises.")
+    ];
+
+    private sealed record RoadmapItem(string Phase, string Title, string Detail);
+}

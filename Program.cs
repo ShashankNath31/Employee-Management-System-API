@@ -7,6 +7,7 @@ using EmployeeManagement.Api.Repositories.Interfaces;
 using EmployeeManagement.Api.Services;
 using EmployeeManagement.Api.Services.Interfaces;
 using EmployeeManagement.Api.Settings;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("DefaultConnection is not configured.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 36))));
+    options.UseSqlServer(connectionString));
 
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -42,6 +43,17 @@ builder.Services
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
     ?? throw new InvalidOperationException("JWT settings are not configured.");
+
+if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.Length < 32)
+{
+    throw new InvalidOperationException("JWT key must be at least 32 characters.");
+}
+
+if (builder.Environment.IsProduction()
+    && jwtSettings.Key.StartsWith("CHANGE_THIS", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Replace the placeholder JWT key before running in Production.");
+}
 
 builder.Services
     .AddAuthentication(options =>
@@ -71,7 +83,10 @@ builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
 builder.Services.AddScoped<ILeaveService, LeaveService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
 
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -112,18 +127,54 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
-app.UseMiddleware<GlobalExceptionMiddleware>();
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseMiddleware<GlobalExceptionMiddleware>();
+}
 
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHsts();
+}
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+    context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
+app.MapGet("/health", [AllowAnonymous] () => Results.Ok(new
+{
+    status = "Healthy",
+    service = "EmployeeManagement.Api",
+    checkedAtUtc = DateTime.UtcNow
+}));
+app.MapGet("/ready", [AllowAnonymous] async (ApplicationDbContext dbContext) =>
+{
+    var canConnect = await dbContext.Database.CanConnectAsync();
+    return canConnect
+        ? Results.Ok(new
+        {
+            status = "Ready",
+            database = "Connected",
+            checkedAtUtc = DateTime.UtcNow
+        })
+        : Results.Problem("Database is not reachable.", statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 app.MapControllers();
+app.MapRazorComponents<EmployeeManagement.Api.Components.App>()
+    .AddInteractiveServerRenderMode();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -131,3 +182,5 @@ using (var scope = app.Services.CreateScope())
 }
 
 await app.RunAsync();
+
+public partial class Program;

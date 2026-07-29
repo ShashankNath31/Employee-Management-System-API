@@ -1,4 +1,3 @@
-using EmployeeManagement.Api.Data;
 using EmployeeManagement.Api.DTOs.Departments;
 using EmployeeManagement.Api.Exceptions;
 using EmployeeManagement.Api.Models;
@@ -11,12 +10,10 @@ namespace EmployeeManagement.Api.Services;
 public sealed class DepartmentService : IDepartmentService
 {
     private readonly IRepository<Department> _departments;
-    private readonly ApplicationDbContext _context;
 
-    public DepartmentService(IRepository<Department> departments, ApplicationDbContext context)
+    public DepartmentService(IRepository<Department> departments)
     {
         _departments = departments;
-        _context = context;
     }
 
     public async Task<IReadOnlyList<DepartmentResponse>> GetAllAsync()
@@ -40,19 +37,20 @@ public sealed class DepartmentService : IDepartmentService
 
     public async Task<DepartmentResponse> CreateAsync(DepartmentCreateRequest request)
     {
-        if (await _departments.ExistsAsync(department => department.Name == request.Name))
+        var normalizedName = request.Name.Trim();
+        if (await _departments.ExistsAsync(department => department.Name == normalizedName))
         {
             throw new ConflictException("A department with this name already exists.");
         }
 
         var department = new Department
         {
-            Name = request.Name.Trim(),
+            Name = normalizedName,
             Description = request.Description?.Trim()
         };
 
         await _departments.AddAsync(department);
-        await _context.SaveChangesAsync();
+        await _departments.SaveChangesAsync();
 
         return MapToResponse(department);
     }
@@ -71,7 +69,7 @@ public sealed class DepartmentService : IDepartmentService
         department.Name = normalizedName;
         department.Description = request.Description?.Trim();
 
-        await _context.SaveChangesAsync();
+        await _departments.SaveChangesAsync();
         return MapToResponse(department);
     }
 
@@ -89,7 +87,7 @@ public sealed class DepartmentService : IDepartmentService
         }
 
         _departments.Delete(department);
-        await _context.SaveChangesAsync();
+        await _departments.SaveChangesAsync();
     }
 
     private static DepartmentResponse MapToResponse(Department department)

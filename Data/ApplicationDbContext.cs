@@ -15,6 +15,7 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Leave> Leaves => Set<Leave>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -71,6 +72,22 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .WithMany(employee => employee.Leaves)
                 .HasForeignKey(leave => leave.EmployeeId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Customer>(entity =>
+        {
+            entity.HasIndex(customer => customer.CustomerNumber).IsUnique();
+            entity.HasIndex(customer => customer.Email).IsUnique();
+            entity.HasIndex(customer => customer.KycStatus);
+            entity.HasIndex(customer => customer.RiskCategory);
+
+            entity.Property(customer => customer.CustomerNumber).IsRequired().HasMaxLength(24);
+            entity.Property(customer => customer.FullName).IsRequired().HasMaxLength(140);
+            entity.Property(customer => customer.Email).IsRequired().HasMaxLength(160);
+            entity.Property(customer => customer.PhoneNumber).HasMaxLength(30);
+            entity.Property(customer => customer.KycStatus).HasConversion<string>().HasMaxLength(30);
+            entity.Property(customer => customer.RiskCategory).HasConversion<string>().HasMaxLength(30);
+            entity.Property(customer => customer.AddressLine).HasMaxLength(240);
         });
     }
 }
